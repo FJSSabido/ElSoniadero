@@ -12,6 +12,15 @@ android {
         targetSdk = 34
         versionCode = 6
         versionName = '1.5'
+        manifestPlaceholders = [appLabel: '@string/app_name']
+
+        // Copia de prueba (./gradlew assembleDebug -Pprueba): otro identificador y otro nombre,
+        // para instalarla al lado de la versión normal sin tocar sus sueños ni alarmas
+        if (project.hasProperty('prueba')) {
+            applicationIdSuffix = '.prueba'
+            versionNameSuffix = '-prueba'
+            manifestPlaceholders = [appLabel: 'El Soñadero (prueba)']
+        }
     }
 
     compileOptions {

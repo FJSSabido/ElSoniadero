@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -46,7 +49,27 @@ jobs:
           "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | grep SHA-256
           mv "$APK" app/build/outputs/apk/debug/ElSoniadero.apk
 
+      - name: Compilar la copia de prueba
+        run: |
+          mkdir -p ../salida
+          mv app/build/outputs/apk/debug/ElSoniadero.apk ../salida/
+          ./gradlew --no-daemon assembleDebug -Pprueba
+          mv app/build/outputs/apk/debug/app-debug.apk ../salida/ElSoniadero-prueba.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: ElSoniadero-apk
-          path: ElSoniadero/app/build/outputs/apk/debug/ElSoniadero.apk
+          path: salida/*.apk
+
+      # La copia de prueba se publica como versión preliminar «prueba» (no cambia la última versión
+      # que descarga el QR) para poder instalarla desde el móvil
+      - name: Publicar la copia de prueba
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          gh release delete prueba --yes --cleanup-tag || true
+          gh release create prueba ../salida/ElSoniadero-prueba.apk --prerelease --target "$SHA" \
+            --title "El Soñadero (prueba)" \
+            --notes "Copia de prueba compilada de $SHA. Se instala al lado de El Soñadero, sin tocar sus sueños ni alarmas. Bórrala cuando acabes de probar."
