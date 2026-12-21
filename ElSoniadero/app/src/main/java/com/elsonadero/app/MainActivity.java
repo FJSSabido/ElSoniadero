@@ -105,6 +105,7 @@ public class MainActivity extends Activity {
         refreshAlarms();
         refreshDreams();
         checkBanner();
+        CalendarLink.flush(this);
     }
 
     private void showTab(boolean dreamsTab) {

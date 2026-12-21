@@ -196,6 +196,12 @@ public class DreamDetailActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        CalendarLink.flush(this);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         saveText();

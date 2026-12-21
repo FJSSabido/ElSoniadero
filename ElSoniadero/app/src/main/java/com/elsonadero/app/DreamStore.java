@@ -160,6 +160,7 @@ public final class DreamStore {
         d.title = defaultTitle(created);
         dreams.add(d);
         persist(c);
+        CalendarLink.markPending(c, created);
         return d;
     }
 

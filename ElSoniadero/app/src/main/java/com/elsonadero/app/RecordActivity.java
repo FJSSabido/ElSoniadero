@@ -199,6 +199,7 @@ public class RecordActivity extends Activity {
                     .putExtra("id", d.id)
                     .putExtra("fresh", true)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            CalendarLink.flush(this);
         }
         finish();
     }
