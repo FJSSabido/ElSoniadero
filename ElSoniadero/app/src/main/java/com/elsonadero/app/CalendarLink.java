@@ -21,7 +21,8 @@ import java.util.TreeSet;
  * Al guardar un sueño se apunta su hora como pendiente. En cuanto hay una pantalla de
  * la app visible y el móvil está desbloqueado, se abre El Calendiário con
  * "?sueno=AAAAMMDDhhmm" (varios sueños separados por comas) y la web crea la tarea
- * «🌙 Sueño registrado» ese día a esa hora.
+ * «Sueño registrado» ese día a esa hora. Al borrar un sueño se abre igual con
+ * "?borrar=AAAAMMDDhhmm" y la web quita su tarea.
  *
  * Si El Calendiário está instalado como app se abre en ella; si no, en el navegador.
  * Los pendientes solo se borran cuando el enlace se ha podido abrir, así que ningún
@@ -32,6 +33,7 @@ public final class CalendarLink {
     public static final String URL = "https://elcalendiario.onrender.com/";
     private static final String PREFS = "ercalendario";
     private static final String KEY = "pendientes";
+    private static final String KEY_DEL = "borrados";
 
     private CalendarLink() {}
 
@@ -39,29 +41,46 @@ public final class CalendarLink {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    /** Apunta un sueño recién guardado para publicarlo en El Calendiário. */
-    public static synchronized void markPending(Context c, long created) {
-        String stamp = new SimpleDateFormat("yyyyMMddHHmm", DreamStore.ES).format(new Date(created));
-        Set<String> set = new HashSet<>(prefs(c).getStringSet(KEY, new HashSet<>()));
-        set.add(stamp);
-        prefs(c).edit().putStringSet(KEY, set).apply();
+    private static String stamp(long created) {
+        return new SimpleDateFormat("yyyyMMddHHmm", DreamStore.ES).format(new Date(created));
     }
 
-    /** Si hay sueños pendientes y el móvil está desbloqueado, abre El Calendiário. */
+    private static Set<String> get(Context c, String key) {
+        return new HashSet<>(prefs(c).getStringSet(key, new HashSet<>()));
+    }
+
+    /** Apunta un sueño recién guardado para publicarlo en El Calendiário. */
+    public static synchronized void markPending(Context c, long created) {
+        String s = stamp(created);
+        Set<String> add = get(c, KEY), del = get(c, KEY_DEL);
+        add.add(s);
+        del.remove(s);
+        prefs(c).edit().putStringSet(KEY, add).putStringSet(KEY_DEL, del).apply();
+    }
+
+    /** Apunta un sueño borrado para quitar su tarea de El Calendiário. */
+    public static synchronized void markDeleted(Context c, long created) {
+        String s = stamp(created);
+        Set<String> add = get(c, KEY), del = get(c, KEY_DEL);
+        if (!add.remove(s)) del.add(s);          // si aún no se había publicado, basta con no publicarlo
+        prefs(c).edit().putStringSet(KEY, add).putStringSet(KEY_DEL, del).apply();
+    }
+
+    /** Si hay sueños pendientes (nuevos o borrados) y el móvil está desbloqueado, abre El Calendiário. */
     public static synchronized void flush(Activity a) {
-        Set<String> set = prefs(a).getStringSet(KEY, null);
-        if (set == null || set.isEmpty()) return;
+        Set<String> add = get(a, KEY), del = get(a, KEY_DEL);
+        if (add.isEmpty() && del.isEmpty()) return;
         if (RingActivity.isLocked(a)) return;   // se intentará al desbloquear y abrir la app
 
-        Uri uri = Uri.parse(URL).buildUpon()
-                .appendQueryParameter("sueno", String.join(",", new TreeSet<>(set)))
-                .build();
-        Intent i = new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Uri.Builder b = Uri.parse(URL).buildUpon();
+        if (!add.isEmpty()) b.appendQueryParameter("sueno", String.join(",", new TreeSet<>(add)));
+        if (!del.isEmpty()) b.appendQueryParameter("borrar", String.join(",", new TreeSet<>(del)));
+        Intent i = new Intent(Intent.ACTION_VIEW, b.build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         String pkg = installedApp(a);
         if (pkg != null) i.setPackage(pkg);     // la app instalada; si no, el navegador
         try {
             a.startActivity(i);
-            prefs(a).edit().remove(KEY).apply();
+            prefs(a).edit().remove(KEY).remove(KEY_DEL).apply();
         } catch (Exception ignored) {
             // Nada puede abrir el enlace ahora: se queda pendiente y se reintenta
         }

@@ -174,6 +174,11 @@ public final class DreamStore {
         audioFile(c, d).delete();
         dreams.removeIf(x -> x.id.equals(d.id));
         persist(c);
+        // Quita su tarea del calendario, salvo que quede otro sueño en ese mismo minuto
+        long minute = d.created / 60000;
+        boolean other = false;
+        for (Dream x : dreams) if (x.created / 60000 == minute) { other = true; break; }
+        if (!other) CalendarLink.markDeleted(c, d.created);
     }
 
     // ---------- Etiquetas ----------
