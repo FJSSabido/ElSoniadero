@@ -3,6 +3,7 @@ name: Compilar APK
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -61,10 +62,17 @@ jobs:
           name: ElSoniadero-apk
           path: salida/*.apk
 
+      # Al crear una etiqueta vX.Y se publica la versión con ElSoniadero.apk (la que descarga el QR)
+      - name: Publicar la versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" ../salida/ElSoniadero.apk --title "$GITHUB_REF_NAME" --notes-file ../.github/notas-version.md
+
       # La copia de prueba se publica como versión preliminar «prueba» (no cambia la última versión
       # que descarga el QR) para poder instalarla desde el móvil
       - name: Publicar la copia de prueba
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
