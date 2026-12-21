@@ -16,7 +16,8 @@ import java.io.IOException;
 /** Entrega a otras apps (WhatsApp, Telegram, correo…) los archivos preparados para compartir. */
 public class ShareProvider extends ContentProvider {
 
-    public static final String AUTHORITY = "com.elsonadero.app.share";
+    /** Autoridad del proveedor: el identificador de la app + ".share" (cambia en la copia de prueba). */
+    private static String authority = "com.elsonadero.app.share";
 
     public static File dir(Context c) {
         File d = new File(c.getCacheDir(), "compartir");
@@ -31,7 +32,7 @@ public class ShareProvider extends ContentProvider {
     }
 
     public static Uri uriFor(File f) {
-        return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(f.getName()).build();
+        return new Uri.Builder().scheme("content").authority(authority).appendPath(f.getName()).build();
     }
 
     private File fileFor(Uri uri) throws FileNotFoundException {
@@ -49,7 +50,10 @@ public class ShareProvider extends ContentProvider {
     }
 
     @Override
-    public boolean onCreate() { return true; }
+    public boolean onCreate() {
+        authority = getContext().getPackageName() + ".share";
+        return true;
+    }
 
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
