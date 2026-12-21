@@ -16,19 +16,20 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Anota cada sueño guardado en ErCalendário.
+ * Publica cada sueño guardado como tarea en El Calendiário.
  *
  * Al guardar un sueño se apunta su hora como pendiente. En cuanto hay una pantalla de
- * la app visible y el móvil está desbloqueado, se abre ErCalendário con un enlace
- * "#sueno-AAAAMMDDhhmm" (varios sueños se encadenan con guiones) y la página añade
- * la nota «🌙 hh:mm · Nuevo sueño registrado» a ese día.
+ * la app visible y el móvil está desbloqueado, se abre El Calendiário con
+ * "?sueno=AAAAMMDDhhmm" (varios sueños separados por comas) y la web crea la tarea
+ * «🌙 Sueño registrado» ese día a esa hora.
  *
- * Solo se abre si ErCalendário está instalado en el móvil (la app de Claude o un acceso
- * instalado que abra ese enlace). Si no lo está, los pendientes se descartan sin abrir nada.
+ * Si El Calendiário está instalado como app se abre en ella; si no, en el navegador.
+ * Los pendientes solo se borran cuando el enlace se ha podido abrir, así que ningún
+ * sueño se pierde: si no hay con qué abrirlo, se reintenta la próxima vez.
  */
 public final class CalendarLink {
 
-    public static final String URL = "https://claude.ai/artifact/2R7hsofVVEQtaBGze81kjZ";
+    public static final String URL = "https://elcalendiario.onrender.com/";
     private static final String PREFS = "ercalendario";
     private static final String KEY = "pendientes";
 
@@ -38,7 +39,7 @@ public final class CalendarLink {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    /** Apunta un sueño recién guardado para anotarlo en ErCalendário. */
+    /** Apunta un sueño recién guardado para publicarlo en El Calendiário. */
     public static synchronized void markPending(Context c, long created) {
         String stamp = new SimpleDateFormat("yyyyMMddHHmm", DreamStore.ES).format(new Date(created));
         Set<String> set = new HashSet<>(prefs(c).getStringSet(KEY, new HashSet<>()));
@@ -46,31 +47,31 @@ public final class CalendarLink {
         prefs(c).edit().putStringSet(KEY, set).apply();
     }
 
-    /** Si hay sueños pendientes y el móvil está desbloqueado, abre ErCalendário. */
+    /** Si hay sueños pendientes y el móvil está desbloqueado, abre El Calendiário. */
     public static synchronized void flush(Activity a) {
         Set<String> set = prefs(a).getStringSet(KEY, null);
         if (set == null || set.isEmpty()) return;
         if (RingActivity.isLocked(a)) return;   // se intentará al desbloquear y abrir la app
-        prefs(a).edit().remove(KEY).apply();
 
-        String pkg = installedHandler(a);
-        if (pkg == null) return;                 // ErCalendário no está instalado: no se abre nada
-
-        StringBuilder hash = new StringBuilder("#sueno");
-        for (String s : new TreeSet<>(set)) hash.append('-').append(s);
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(URL + hash))
-                .setPackage(pkg)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Uri uri = Uri.parse(URL).buildUpon()
+                .appendQueryParameter("sueno", String.join(",", new TreeSet<>(set)))
+                .build();
+        Intent i = new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String pkg = installedApp(a);
+        if (pkg != null) i.setPackage(pkg);     // la app instalada; si no, el navegador
         try {
             a.startActivity(i);
-        } catch (Exception ignored) {}
+            prefs(a).edit().remove(KEY).apply();
+        } catch (Exception ignored) {
+            // Nada puede abrir el enlace ahora: se queda pendiente y se reintenta
+        }
     }
 
     /**
-     * Paquete de una app instalada que abre el enlace de ErCalendário y que no es un
-     * navegador cualquiera (la app de Claude o un acceso instalado). Null si no hay ninguna.
+     * Paquete de la app instalada de El Calendiário (la web añadida a la pantalla de inicio),
+     * es decir, una app que abre su enlace y no es un navegador cualquiera. Null si no hay.
      */
-    private static String installedHandler(Context c) {
+    private static String installedApp(Context c) {
         PackageManager pm = c.getPackageManager();
         Set<String> browsers = new HashSet<>();
         for (ResolveInfo r : pm.queryIntentActivities(
