@@ -10,3 +10,6 @@ local.properties
 *.iml
 .kotlin/
 captures/
+
+# Salida de trabajo de Graphify (el mapa publicado está en mapa/)
+graphify-out/
